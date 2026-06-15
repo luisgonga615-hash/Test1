@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PromptVault - Gestor Inteligente de Prompts</title>
+  
+  <!-- PWA Meta Tags para iOS y Android -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f172a">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Configuración de Tailwind y Temas -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Estilos personalizados para scrollbar premium */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #6366f1;
+    }
+  </style>
+  
+  <!-- Enlace dinámico para el manifiesto de la PWA -->
+  <link id="manifest-link" rel="manifest">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white transition-colors duration-300">
+
+  <!-- CAPA DE NOTIFICACIÓN TOAST -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- CABECERA PRINCIPAL -->
+  <header class="sticky top-0 z-40 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <!-- Icono de Bóveda de Prompts -->
+      <div class="p-2.5 bg-brand-500/15 text-brand-500 rounded-xl border border-brand-500/25">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          <circle cx="12" cy="16" r="1"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-bold text-lg leading-none tracking-tight">PromptVault</h1>
+        <span class="text-xs text-slate-400">PWA inteligente</span>
+      </div>
+    </div>
+
+    <!-- Controles de cabecera -->
+    <div class="flex items-center gap-2">
+      <!-- Botón de Sincronización de Dispositivos -->
+      <button onclick="openSyncModal()" class="flex items-center gap-2 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium rounded-xl border border-slate-700/60 transition active:scale-95 duration-100">
+        <span id="sync-indicator" class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="hidden sm:inline">Nube</span>
+      </button>
+
+      <!-- Botón Manual PWA Install (Aparece si está disponible) -->
+      <button id="pwa-install-btn" class="hidden flex items-center gap-2 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition active:scale-95 duration-100 shadow-lg shadow-brand-500/20">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" x2="12" y1="15" y2="3"/>
+        </svg>
+        <span class="hidden md:inline">Instalar App</span>
+      </button>
+
+      <!-- Modo Claro/Oscuro -->
+      <button onclick="toggleTheme()" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-colors border border-slate-700/60">
+        <svg id="theme-dark-icon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+        <svg id="theme-light-icon" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.46 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL EN REJILLA DE DOS COLUMNAS -->
+  <main class="flex-1 flex flex-col md:flex-row max-w-7xl w-full mx-auto p-4 gap-6 overflow-hidden">
+    
+    <!-- COLUMNA IZQUIERDA: Filtros, Categorías y Buscador (Sidebar) -->
+    <aside class="w-full md:w-80 flex flex-col gap-4 shrink-0">
+      
+      <!-- Panel de Añadir Prompt Rápido -->
+      <button onclick="openPromptModal()" class="w-full py-3.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-semibold rounded-2xl transition shadow-lg shadow-brand-500/25 hover:shadow-brand-500/35 active:scale-[0.98] flex items-center justify-center gap-2">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        Nuevo Prompt
+      </button>
+
+      <!-- Panel de Búsqueda -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Buscar Prompt</label>
+        <div class="relative">
+          <input type="text" id="search-input" oninput="filterPrompts()" placeholder="Escribe para buscar..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm transition">
+          <div class="absolute left-3 top-3 text-slate-500">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filtro de Categorías -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-2">
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Categorías</label>
+          <button onclick="openAddCategoryModal()" class="text-xs text-brand-400 hover:text-brand-300 flex items-center gap-1 font-medium">
+            + Añadir
+          </button>
+        </div>
+        
+        <nav id="categories-list" class="flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-visible pb-2 md:pb-0">
+          <!-- Categorías generadas dinámicamente -->
+        </nav>
+      </div>
+
+      <!-- Sección de ayuda PWA para móviles -->
+      <div class="hidden md:flex bg-slate-900/60 border border-slate-800 rounded-2xl p-4 items-center gap-3">
+        <div class="p-2 bg-brand-500/10 text-brand-400 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <div class="text-xs">
+          <p class="font-semibold">¿Acceso móvil instantáneo?</p>
+          <p class="text-slate-400 mt-0.5">Añádelo a tu pantalla de inicio desde el menú de compartir de tu navegador.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- COLUMNA DERECHA: Grid de Prompts y Panel de Detalle de Prompt Activo -->
+    <section class="flex-1 flex flex-col lg:flex-row gap-6 overflow-hidden">
+      
+      <!-- LISTA DE CARDS DE PROMPTS -->
+      <div class="flex-1 flex flex-col gap-3 min-h-0">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <span>Tus Prompts</span>
+            <span id="prompt-count-badge" class="px-2 py-0.5 text-xs bg-slate-800 text-slate-300 rounded-full">0</span>
+          </h2>
+          <!-- Control para limpiar filtros rápidamente -->
+          <button id="clear-filters-btn" onclick="clearFilters()" class="hidden text-xs text-brand-400 hover:underline">
+            Limpiar filtros
+          </button>
+        </div>
+
+        <div id="prompts-grid" class="flex-1 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-4 content-start pb-20">
+          <!-- Las tarjetas de los prompts se generarán dinámicamente aquí -->
+        </div>
+      </div>
+
+      <!-- VISOR DE PROMPT ACTIVO Y RELLENADOR DE VARIABLES (Doble Columna en pantallas grandes) -->
+      <div id="active-prompt-panel" class="hidden lg:flex w-full lg:w-[450px] bg-slate-900 border border-slate-800 rounded-3xl flex-col overflow-hidden shrink-0 shadow-2xl">
+        <!-- Detalle dinámico del prompt seleccionado -->
+        <div class="p-6 border-b border-slate-800 flex items-start justify-between">
+          <div>
+            <span id="detail-category" class="px-2.5 py-1 text-xs font-semibold uppercase tracking-wider rounded-lg bg-brand-500/10 text-brand-400 border border-brand-500/20">CATEGORIA</span>
+            <h3 id="detail-title" class="font-bold text-xl mt-3 text-white leading-snug">Selecciona un prompt</h3>
+            <p id="detail-tags" class="text-xs text-slate-400 mt-1 flex flex-wrap gap-1"></p>
+          </div>
+          <button onclick="closeDetailPanel()" class="lg:hidden p-2 text-slate-400 hover:text-white bg-slate-800 rounded-xl">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <!-- Cuerpo del visor -->
+        <div class="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+          <!-- Variables de entrada detectadas en el prompt -->
+          <div id="variables-container" class="hidden flex flex-col gap-3 bg-slate-950 p-4 rounded-2xl border border-slate-800/80">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-brand-400 flex items-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              Rellenar Variables Dinámicas
+            </h4>
+            <div id="variables-inputs" class="flex flex-col gap-3 mt-1">
+              <!-- Inputs de variables autogenerados -->
+            </div>
+          </div>
+
+          <!-- Cuadro de texto final (Salida del prompt compilado) -->
+          <div class="flex flex-col gap-2">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Prompt Compilado Listo</span>
+              <span id="compilation-badge" class="hidden text-xs text-emerald-400 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Personalizado
+              </span>
+            </div>
+            
+            <div class="relative group">
+              <div id="compiled-prompt-output" class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 text-sm text-slate-300 font-mono whitespace-pre-wrap min-h-[150px] max-h-[300px] overflow-y-auto leading-relaxed selection:bg-brand-500">
+                Selecciona una tarjeta para interactuar, rellenar variables dinámicas y copiar tu prompt listo en un clic.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botones de Acción inferior -->
+        <div class="p-6 bg-slate-950 border-t border-slate-800/80 flex items-center gap-3">
+          <button id="copy-compiled-btn" onclick="copyActivePrompt()" class="flex-1 py-3 bg-brand-600 hover:bg-brand-500 text-white font-semibold rounded-xl transition duration-150 flex items-center justify-center gap-2 shadow-lg shadow-brand-500/10 active:scale-[0.98]">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+            Copiar Prompt
+          </button>
+          
+          <button id="edit-prompt-btn" class="p-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-700/60 transition active:scale-95 duration-100" title="Editar">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </button>
+
+          <button id="delete-prompt-btn" class="p-3 bg-red-950/40 hover:bg-red-950/80 text-red-400 hover:text-red-300 rounded-xl border border-red-900/40 transition active:scale-95 duration-100" title="Eliminar">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- MODAL: AÑADIR / EDITAR PROMPT -->
+  <div id="prompt-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="modal-title" class="text-lg font-bold">Añadir Nuevo Prompt</h3>
+        <button onclick="closePromptModal()" class="p-2 text-slate-400 hover:text-white bg-slate-800/60 hover:bg-slate-800 rounded-xl transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="prompt-form" onsubmit="handlePromptSubmit(event)" class="p-6 flex flex-col gap-4 overflow-y-auto">
+        <input type="hidden" id="form-prompt-id">
+        
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Título del Prompt *</label>
+          <input type="text" id="form-title" required placeholder="Ej: Traductor Profesional, Formateador de Código..." class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm transition text-white">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Categoría *</label>
+            <select id="form-category" required class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm transition text-white">
+              <!-- Cargado dinámicamente -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Etiquetas (separadas por comas)</label>
+            <input type="text" id="form-tags" placeholder="ej: gpt4, seo, css" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm transition text-white">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Contenido del Prompt *</label>
+            <span class="text-[10px] text-brand-400 font-medium">Tip: Usa {{variable}} o [variable]</span>
+          </div>
+          <textarea id="form-content" required rows="6" placeholder="Escribe tu prompt aquí...
+Ejemplo: Actúa como un experto en {{tema}} y escribe un guión para {{red_social}}." class="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm transition font-mono text-slate-300"></textarea>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800 flex justify-end gap-3">
+          <button type="button" onclick="closePromptModal()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-medium text-sm transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-semibold text-sm transition shadow-lg shadow-brand-500/20">
+            Guardar Prompt
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SINCRONIZACIÓN EN LA NUBE -->
+  <div id="sync-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
+      <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-lg font-bold flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          Sincronización en la Nube
+        </h3>
+        <button onclick="closeSyncModal()" class="p-2 text-slate-400 hover:text-white bg-slate-800/60 hover:bg-slate-800 rounded-xl transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 flex flex-col gap-5">
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Accede a tus mismos prompts desde tu móvil u otros ordenadores. Solo necesitas vincular este código secreto único:
+        </p>
+
+        <!-- Código de sincronización propio -->
+        <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl flex flex-col gap-2">
+          <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tu Clave de Sincronización Secreta</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="sync-key-display" readonly value="Cargando clave..." class="flex-1 bg-transparent text-sm font-mono text-slate-200 outline-none select-all">
+            <button onclick="copySyncKey()" class="p-2 bg-slate-800 hover:bg-slate-700 text-brand-400 rounded-lg text-xs font-semibold flex items-center gap-1 transition">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              Copiar
+            </button>
+          </div>
+        </div>
+
+        <div class="relative flex py-2 items-center">
+          <div class="flex-grow border-t border-slate-800"></div>
+          <span class="flex-shrink mx-4 text-slate-500 text-xs font-semibold uppercase">O Conectar a otro dispositivo</span>
+          <div class="flex-grow border-t border-slate-800"></div>
+        </div>
+
+        <!-- Conectar con otra clave -->
+        <div class="flex flex-col gap-3">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-400">Pegar Clave de otro Dispositivo</label>
+          <div class="flex gap-2">
+            <input type="text" id="peer-sync-key-input" placeholder="Pega el código secreto aquí..." class="flex-1 px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl focus:border-brand-500 focus:outline-none text-sm font-mono">
+            <button onclick="connectToPeerAccount()" class="px-4 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-sm font-semibold transition active:scale-95 duration-100">
+              Vincular
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">⚠️ Nota: Vincular otra cuenta reemplazará los datos locales actuales para sincronizarse con esa nueva biblioteca.</p>
+        </div>
+
+        <div class="pt-4 border-t border-slate-800 flex justify-end">
+          <button onclick="closeSyncModal()" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-sm font-medium transition">
+            Entendido
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AÑADIR NUEVA CATEGORÍA -->
+  <div id="category-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl">
+      <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-lg font-bold">Añadir Categoría</h3>
+        <button onclick="closeAddCategoryModal()" class="p-2 text-slate-400 hover:text-white bg-slate-800/60 hover:bg-slate-800 rounded-xl transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 flex flex-col gap-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Nombre de la Categoría</label>
+          <input type="text" id="form-category-name" placeholder="Ej: Trabajo, Finanzas, IA..." class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl focus:border-brand-500 outline-none text-sm text-white">
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+          <button onclick="closeAddCategoryModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-sm font-medium transition">Cancelar</button>
+          <button onclick="handleAddCategorySubmit()" class="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-sm font-semibold transition shadow-lg shadow-brand-500/20">Añadir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DEL COMPILADOR FLOTANTE (MÓVIL) -->
+  <div id="mobile-detail-modal" class="fixed inset-0 bg-slate-950/95 z-50 flex flex-col hidden lg:hidden">
+    <div class="px-4 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+      <span class="text-xs font-semibold uppercase tracking-wider text-brand-400 bg-brand-500/10 border border-brand-500/20 px-2 py-1 rounded-md">Ejecutor Móvil</span>
+      <button onclick="closeMobileDetailModal()" class="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-xl">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="mobile-detail-content" class="flex-1 overflow-y-auto p-4 flex flex-col gap-6">
+      <!-- Se inyectará el mismo panel del visor dinámicamente -->
+    </div>
+  </div>
+
+  <!-- Firebase v11 SDK Modules -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc, query, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- CONFIGURACIÓN E INICIALIZACIÓN DE FIREBASE ---
+    let isFirebaseEnabled = false;
+    let db, auth, appId;
+    
+    // Configuración global proporcionada por el entorno de ejecución o fallback local
+    const firebaseConfigString = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+    const runtimeAppId = typeof __app_id !== 'undefined' ? __app_id : 'default-promptvault';
+
+    if (firebaseConfigString) {
+      try {
+        const firebaseConfig = JSON.parse(firebaseConfigString);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        appId = runtimeAppId;
+        isFirebaseEnabled = true;
+      } catch (e) {
+        console.warn("Fallo al inicializar Firebase. Se usará el estado local en memoria:", e);
+      }
+    }
+
+    // --- ESTADO GENERAL ---
+    let prompts = [];
+    let categories = ["Todos", "Favoritos", "Desarrollo", "Escritura", "Marketing", "Productividad", "Diseño", "Otros"];
+    let currentCategoryFilter = "Todos";
+    let activePrompt = null;
+    let currentUserUid = null;
+
+    // --- PROMPTS POR DEFECTO ---
+    const defaultPrompts = [
+      {
+        id: "default-1",
+        title: "Especialista en Copywriting",
+        category: "Marketing",
+        tags: "copy, ventas, seo",
+        content: "Quiero que actúes como un redactor publicitario altamente experimentado. Escribe un texto persuasivo para vender un producto llamado {{nombre_producto}}. El público objetivo son {{publico_objetivo}} y el tono del mensaje debe ser {{tono}}.",
+        favorite: true,
+        createdAt: Date.now()
+      },
+      {
+        id: "default-2",
+        title: "Refactorizador de Código Limpio",
+        category: "Desarrollo",
+        tags: "clean-code, refactor, programacion",
+        content: "Por favor, analiza el siguiente bloque de código escrito en {{lenguaje}} y refactorízalo utilizando principios SOLID y buenas prácticas. Explica brevemente qué mejoras realizaste.\n\nCódigo:\n```{{lenguaje}}\n[codigo_a_refactorizar]\n```",
+        favorite: false,
+        createdAt: Date.now() - 1000
+      },
+      {
+        id: "default-3",
+        title: "Creador de Historias Creativas",
+        category: "Escritura",
+        tags: "creativo, ficcion, novela",
+        content: "Escribe una historia de {{genero}} ambientada en [epoca_o_lugar]. El protagonista es {{nombre_personaje}}, un personaje con la cualidad especial de [cualidad_especial]. Asegúrate de terminar la historia con un final {{tipo_de_final}}.",
+        favorite: true,
+        createdAt: Date.now() - 2000
+      }
+    ];
+
+    // --- INTEGRACIÓN PWA DILIGENTE ---
+    // Inyectamos dinámicamente el manifiesto de la aplicación para soporte de instalación nativa (PWA)
+    const setupPwaManifest = () => {
+      const manifest = {
+        name: "PromptVault - Gestor de Prompts",
+        short_name: "PromptVault",
+        description: "Guarda, clasifica y ejecuta tus prompts de Inteligencia Artificial.",
+        start_url: window.location.href,
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [
+          {
+            src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 24 24' fill='none' stroke='%236366f1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='18' height='11' x='3' y='11' rx='2' ry='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/><circle cx='12' cy='16' r='1'/></svg>",
+            sizes: "192x192",
+            type: "image/svg+xml"
+          },
+          {
+            src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 24 24' fill='none' stroke='%236366f1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect width='18' height='11' x='3' y='11' rx='2' ry='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/><circle cx='12' cy='16' r='1'/></svg>",
+            sizes: "512x512",
+            type: "image/svg+xml"
+          }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const manifestUrl = URL.createObjectURL(blob);
+      document.querySelector('#manifest-link').setAttribute('href', manifestUrl);
+    };
+
+    // Registro dinámico de Service Worker (Simulado en memoria para cachear la app)
+    const registerServiceWorker = () => {
+      if ('serviceWorker' in navigator) {
+        const swCode = `
+          const CACHE_NAME = 'promptvault-cache-v1';
+          self.addEventListener('install', e => {
+            e.waitUntil(
+              caches.open(CACHE_NAME).then(cache => cache.addAll(['${window.location.href}']))
+            );
+          });
+          self.addEventListener('fetch', e => {
+            e.respondWith(
+              caches.match(e.request).then(res => res || fetch(e.request))
+            );
+          });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl).catch(err => console.log('PWA Service Worker offline disponible', err));
+      }
+    };
+
+    // --- SISTEMA DE AUTENTICACIÓN FIREBASE (Regla 3) ---
+    const initAuthAndSync = async () => {
+      if (!isFirebaseEnabled) {
+        // Modo offline (Cargamos del almacenamiento de sesión o prompts iniciales)
+        const stored = sessionStorage.getItem('offline-prompts');
+        const storedCats = sessionStorage.getItem('offline-categories');
+        if (stored) prompts = JSON.parse(stored);
+        else prompts = [...defaultPrompts];
+        
+        if (storedCats) categories = JSON.parse(storedCats);
+        
+        updateSyncIndicator('offline');
+        renderCategories();
+        renderPrompts();
+        return;
+      }
+
+      try {
+        // 1. Priorizamos token de autenticación inicial personalizado si existe
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          // Si el usuario guardó un código de sincronización manual anterior, lo reactivamos
+          const savedSyncUid = localStorage.getItem('promptvault-active-uid');
+          if (savedSyncUid) {
+            currentUserUid = savedSyncUid;
+            setupFirestoreListener(savedSyncUid);
+            updateSyncIndicator('connected', savedSyncUid);
+            return;
+          }
+          // De lo contrario, inicio anónimo por defecto
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error("Fallo de autenticación Firebase:", err);
+        updateSyncIndicator('error');
+        showToast("Error conectando con la nube. Modo offline activado.", "error");
+      }
+    };
+
+    // Escuchador de estado de autenticación de Firebase
+    if (isFirebaseEnabled) {
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          currentUserUid = user.uid;
+          localStorage.setItem('promptvault-active-uid', user.uid);
+          updateSyncIndicator('connected', user.uid);
+          setupFirestoreListener(user.uid);
+        } else {
+          updateSyncIndicator('offline');
+        }
+      });
+    }
+
+    // --- ESCUCHADOR EN VIVO FIRESTORE (Regla 1 y 2) ---
+    let unsubscribeFirestore = null;
+    const setupFirestoreListener = (userId) => {
+      if (unsubscribeFirestore) unsubscribeFirestore();
+
+      // Ruta estrictamente estructurada según Regla 1 (Datos de usuario privado)
+      const q = query(collection(db, 'artifacts', appId, 'users', userId, 'prompts'));
+
+      // Realizamos snapshot en vivo
+      unsubscribeFirestore = onSnapshot(q, (snapshot) => {
+        prompts = [];
+        snapshot.forEach((doc) => {
+          prompts.push({ id: doc.id, ...doc.data() });
+        });
+
+        // Si es una cuenta nueva limpia, inyectamos los prompts por defecto para mejorar la experiencia inicial
+        if (prompts.length === 0) {
+          defaultPrompts.forEach(async (p) => {
+            const { id, ...data } = p;
+            await addDoc(collection(db, 'artifacts', appId, 'users', userId, 'prompts'), data);
+          });
+          return;
+        }
+
+        // Cargamos categorías dinámicas del conjunto de prompts
+        extractCategoriesFromPrompts();
+        renderCategories();
+        renderPrompts();
+        
+        // Si el panel de detalle activo está visible, refrescamos su información compilada
+        if (activePrompt) {
+          const updated = prompts.find(p => p.id === activePrompt.id);
+          if (updated) selectPrompt(updated);
+        }
+      }, (error) => {
+        console.error("Firestore Error:", error);
+        showToast("Error de lectura con el servidor de base de datos.", "error");
+      });
+    };
+
+    // Extrae y agrupa categorías automáticamente para organizarlas de forma flexible
+    const extractCategoriesFromPrompts = () => {
+      const uniqueCats = new Set(["Todos", "Favoritos", "Desarrollo", "Escritura", "Marketing", "Productividad", "Diseño", "Otros"]);
+      prompts.forEach(p => {
+        if (p.category) uniqueCats.add(p.category);
+      });
+      categories = Array.from(uniqueCats);
+    };
+
+    // --- OPERACIONES DE PERSISTENCIA FIRESTORE / MEMORIA ---
+    const persistPrompt = async (promptData) => {
+      if (!isFirebaseEnabled) {
+        // En modo offline, guardamos en memoria y sesión de navegador
+        if (promptData.id) {
+          prompts = prompts.map(p => p.id === promptData.id ? promptData : p);
+        } else {
+          promptData.id = "local-" + Date.now();
+          prompts.unshift(promptData);
+        }
+        sessionStorage.setItem('offline-prompts', JSON.stringify(prompts));
+        extractCategoriesFromPrompts();
+        renderCategories();
+        renderPrompts();
+        showToast("Guardado en almacenamiento local", "success");
+        return;
+      }
+
+      if (!currentUserUid) {
+        showToast("Error: Sin conexión de usuario.", "error");
+        return;
+      }
+
+      try {
+        const userPromptsCollection = collection(db, 'artifacts', appId, 'users', currentUserUid, 'prompts');
+        if (promptData.id && !promptData.id.startsWith('local-')) {
+          // Editar existente
+          const docRef = doc(db, 'artifacts', appId, 'users', currentUserUid, 'prompts', promptData.id);
+          const { id, ...sanitized } = promptData;
+          await setDoc(docRef, sanitized, { merge: true });
+        } else {
+          // Nuevo prompt
+          const { id, ...sanitized } = promptData;
+          sanitized.createdAt = Date.now();
+          await addDoc(userPromptsCollection, sanitized);
+        }
+        showToast("¡Prompt sincronizado correctamente!", "success");
+      } catch (err) {
+        console.error("Fallo al guardar prompt en la nube:", err);
+        showToast("Error al guardar en el servidor", "error");
+      }
+    };
+
+    const deletePrompt = async (id) => {
+      if (!isFirebaseEnabled) {
+        prompts = prompts.filter(p => p.id !== id);
+        sessionStorage.setItem('offline-prompts', JSON.stringify(prompts));
+        if (activePrompt && activePrompt.id === id) {
+          closeDetailPanel();
+        }
+        renderPrompts();
+        showToast("Prompt eliminado localmente", "success");
+        return;
+      }
+
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'users', currentUserUid, 'prompts', id);
+        await deleteDoc(docRef);
+        if (activePrompt && activePrompt.id === id) {
+          closeDetailPanel();
+        }
+        showToast("Prompt eliminado permanentemente de la nube", "success");
+      } catch (err) {
+        console.error("Fallo al borrar:", err);
+        showToast("Error al eliminar prompt", "error");
+      }
+    };
+
+    // --- MANIPULADORES DE EVENTOS Y VISTA ---
+    
+    // Renderizado de lista de categorías
+    const renderCategories = () => {
+      const container = document.getElementById('categories-list');
+      container.innerHTML = '';
+
+      categories.forEach(cat => {
+        // Contamos prompts para cada categoría
+        let count = 0;
+        if (cat === "Todos") count = prompts.length;
+        else if (cat === "Favoritos") count = prompts.filter(p => p.favorite).length;
+        else count = prompts.filter(p => p.category === cat).length;
+
+        const isActive = currentCategoryFilter === cat;
+        const activeClass = isActive 
+          ? "bg-brand-600 text-white font-semibold" 
+          : "bg-slate-900 md:bg-transparent text-slate-300 hover:bg-slate-800/60";
+
+        const btn = document.createElement('button');
+        btn.className = `flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-xs md:text-sm transition-all whitespace-nowrap active:scale-98 duration-100 ${activeClass}`;
+        btn.onclick = () => selectCategory(cat);
+
+        // Iconos específicos
+        let icon = `
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>`;
+        if (cat === "Todos") {
+          icon = `
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+            </svg>`;
+        } else if (cat === "Favoritos") {
+          icon = `
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 fill-amber-400 stroke-amber-400" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>`;
+        }
+
+        btn.innerHTML = `
+          <div class="flex items-center gap-2">
+            ${icon}
+            <span>${cat}</span>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-brand-500 text-white' : 'bg-slate-800 text-slate-400'}">${count}</span>
+        `;
+        container.appendChild(btn);
+      });
+    };
+
+    // Selección de Categoría
+    window.selectCategory = (cat) => {
+      currentCategoryFilter = cat;
+      renderCategories();
+      renderPrompts();
+      
+      // Mostrar el botón de limpieza si hay filtros activos
+      const clearBtn = document.getElementById('clear-filters-btn');
+      if (cat !== "Todos") {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+    };
+
+    // Limpiar todos los filtros
+    window.clearFilters = () => {
+      document.getElementById('search-input').value = '';
+      selectCategory("Todos");
+    };
+
+    // Renderizado de tarjetas de prompts
+    const renderPrompts = () => {
+      const grid = document.getElementById('prompts-grid');
+      const badge = document.getElementById('prompt-count-badge');
+      grid.innerHTML = '';
+
+      const queryText = document.getElementById('search-input').value.toLowerCase().trim();
+
+      // Filtrado en memoria
+      const filtered = prompts.filter(p => {
+        // Filtro por categoría
+        if (currentCategoryFilter === "Favoritos" && !p.favorite) return false;
+        if (currentCategoryFilter !== "Todos" && currentCategoryFilter !== "Favoritos" && p.category !== currentCategoryFilter) return false;
+
+        // Filtro por caja de búsqueda
+        if (queryText) {
+          const titleMatch = p.title?.toLowerCase().includes(queryText);
+          const contentMatch = p.content?.toLowerCase().includes(queryText);
+          const tagsMatch = p.tags?.toLowerCase().includes(queryText);
+          const catMatch = p.category?.toLowerCase().includes(queryText);
+          return titleMatch || contentMatch || tagsMatch || catMatch;
+        }
+
+        return true;
+      });
+
+      // Ordenar por fecha (los más nuevos primero)
+      filtered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      badge.innerText = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-16 px-4 flex flex-col items-center justify-center text-center">
+            <div class="p-4 bg-slate-900 border border-slate-800 rounded-3xl text-slate-600 mb-4">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 class="font-semibold text-slate-300">No se encontraron prompts</h3>
+            <p class="text-xs text-slate-500 max-w-xs mt-1">Crea un nuevo prompt o intenta cambiar la categoría de filtrado o la palabra de búsqueda.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(p => {
+        // Contar número de variables dinámicas en el prompt
+        const vars = extractVariables(p.content);
+        const varsBadge = vars.length > 0 
+          ? `<span class="px-2 py-0.5 text-[10px] font-semibold bg-brand-500/10 border border-brand-500/20 text-brand-400 rounded-lg flex items-center gap-1">⚡ ${vars.length} variables</span>`
+          : '';
+
+        const card = document.createElement('div');
+        // Estilo activo diferente
+        const isActive = activePrompt && activePrompt.id === p.id;
+        card.className = `group bg-slate-900 border ${isActive ? 'border-brand-500 ring-1 ring-brand-500 shadow-xl shadow-brand-500/5' : 'border-slate-800/80 hover:border-slate-700/80'} rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition duration-150 relative overflow-hidden active:scale-[0.99]`;
+        
+        // Al hacer clic, abrimos la vista de detalles
+        card.onclick = (e) => {
+          // Evitamos que interactuar con el botón favorito active la tarjeta completa
+          if (e.target.closest('.fav-btn')) return;
+          selectPrompt(p);
+        };
+
+        // Generamos tags visuales
+        const tagsArr = p.tags ? p.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
+        const tagsHtml = tagsArr.slice(0, 3).map(t => `<span class="px-2 py-0.5 bg-slate-950 text-slate-400 text-[10px] rounded-md font-mono border border-slate-800/60">#${t}</span>`).join(' ');
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-widest text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded border border-brand-500/10">${p.category}</span>
+              
+              <!-- Favorito Toggle -->
+              <button class="fav-btn p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-amber-400 transition" onclick="toggleFavorite('${p.id}', ${p.favorite})">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4.5 h-4.5 ${p.favorite ? 'fill-amber-400 stroke-amber-400' : ''}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+              </button>
+            </div>
+
+            <h3 class="font-bold text-slate-100 group-hover:text-brand-400 mt-2 text-sm line-clamp-1 transition-colors leading-snug">${p.title}</h3>
+            <p class="text-xs text-slate-400 mt-1.5 line-clamp-2 leading-relaxed h-8 font-normal">${p.content}</p>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+            <div class="flex gap-1 overflow-hidden">
+              ${tagsHtml}
+            </div>
+            ${varsBadge}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    };
+
+    // Escuchador dinámico de búsqueda
+    window.filterPrompts = () => {
+      renderPrompts();
+    };
+
+    // Alternar Favorito
+    window.toggleFavorite = async (id, currentVal) => {
+      const target = prompts.find(p => p.id === id);
+      if (target) {
+        target.favorite = !currentVal;
+        await persistPrompt(target);
+      }
+    };
+
+    // --- ANALIZADOR DE VARIABLES DE PROMPT ---
+    const extractVariables = (text) => {
+      // Reconoce tanto {{variable}} como [variable]
+      const regex = /\{\{([^}]+)\}\}|\[([^\]]+)\]/g;
+      const vars = [];
+      let match;
+      while ((match = regex.exec(text)) !== null) {
+        vars.push(match[1] || match[2]);
+      }
+      return [...new Set(vars)]; // Deduplicar
+    };
+
+    const compilePrompt = (text, values) => {
+      let compiled = text;
+      const regex = /\{\{([^}]+)\}\}|\[([^\]]+)\]/g;
+      compiled = compiled.replace(regex, (match, p1, p2) => {
+        const key = p1 || p2;
+        return values[key] !== undefined && values[key] !== '' ? values[key] : match;
+      });
+      return compiled;
+    };
+
+    // Seleccionar y ver prompt activo
+    window.selectPrompt = (prompt) => {
+      activePrompt = prompt;
+      renderPrompts(); // Refrescar clase activa en tarjetas
+
+      const isMobile = window.innerWidth < 1024;
+      const containerId = isMobile ? 'mobile-detail-content' : 'variables-inputs';
+      
+      // Mostrar panel visor
+      const panel = document.getElementById('active-prompt-panel');
+      panel.classList.remove('hidden');
+
+      // Actualizar Metadatos del Prompt seleccionado
+      const detailCategory = document.getElementById('detail-category');
+      const detailTitle = document.getElementById('detail-title');
+      const detailTags = document.getElementById('detail-tags');
+      const compiledOutput = document.getElementById('compiled-prompt-output');
+      const variablesContainer = document.getElementById('variables-container');
+
+      detailCategory.innerText = prompt.category;
+      detailTitle.innerText = prompt.title;
+      
+      const tagsArr = prompt.tags ? prompt.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
+      detailTags.innerHTML = tagsArr.map(t => `<span class="px-2 py-0.5 bg-slate-950 text-slate-400 rounded border border-slate-800 font-mono text-[10px]">#${t}</span>`).join(' ');
+
+      // Configurar botones de acción del visor
+      document.getElementById('edit-prompt-btn').onclick = () => openPromptModal(prompt);
+      document.getElementById('delete-prompt-btn').onclick = () => {
+        if (confirm("¿Estás seguro de que deseas eliminar este prompt permanentemente?")) {
+          deletePrompt(prompt.id);
+        }
+      };
+
+      // Limpieza y generación de variables interactivas
+      const vars = extractVariables(prompt.content);
+      const varValues = {};
+
+      const buildVariablesForm = (targetContainer) => {
+        targetContainer.innerHTML = '';
+        if (vars.length > 0) {
+          variablesContainer.classList.remove('hidden');
+          document.getElementById('compilation-badge').classList.remove('hidden');
+
+          vars.forEach(v => {
+            const wrap = document.createElement('div');
+            wrap.className = "flex flex-col gap-1";
+            wrap.innerHTML = `
+              <label class="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">${v.replace('_', ' ')}</label>
+              <input type="text" data-var="${v}" placeholder="Escribe el valor..." class="var-input w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg focus:border-brand-500 outline-none text-xs text-white transition">
+            `;
+            targetContainer.appendChild(wrap);
+
+            // Escuchar cambios de escritura para compilar en vivo
+            wrap.querySelector('input').addEventListener('input', (e) => {
+              varValues[v] = e.target.value;
+              compiledOutput.innerText = compilePrompt(prompt.content, varValues);
+            });
+          });
+        } else {
+          variablesContainer.classList.add('hidden');
+          document.getElementById('compilation-badge').classList.add('hidden');
+        }
+        
+        // Carga de texto inicial
+        compiledOutput.innerText = prompt.content;
+      };
+
+      if (isMobile) {
+        // En móviles, clonamos el visor en un modal de pantalla completa
+        const mobileModal = document.getElementById('mobile-detail-modal');
+        mobileModal.classList.remove('hidden');
+        
+        const mobileContent = document.getElementById('mobile-detail-content');
+        mobileContent.innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="px-2 py-1 text-xs font-semibold uppercase tracking-wider rounded-lg bg-brand-500/10 text-brand-400 border border-brand-500/20">${prompt.category}</span>
+            <h3 class="font-bold text-lg mt-3 text-white leading-snug">${prompt.title}</h3>
+            <div class="text-xs text-slate-400 mt-2 flex flex-wrap gap-1">${detailTags.innerHTML}</div>
+          </div>
+
+          <div id="mobile-vars-container" class="hidden flex flex-col gap-3 bg-slate-900 p-4 rounded-2xl border border-slate-800">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-brand-400 flex items-center gap-1.5">⚡ Rellenar Variables Dinámicas</h4>
+            <div id="mobile-vars-inputs" class="flex flex-col gap-3 mt-1"></div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Resultado final</span>
+            <div id="mobile-compiled-output" class="w-full bg-slate-900 border border-slate-800 rounded-2xl p-4 text-sm text-slate-300 font-mono whitespace-pre-wrap min-h-[150px] overflow-y-auto leading-relaxed"></div>
+          </div>
+
+          <div class="flex gap-3 mt-2">
+            <button id="mobile-copy-btn" class="flex-1 py-3 bg-brand-600 text-white font-semibold rounded-xl flex items-center justify-center gap-2 active:scale-95 duration-100">
+              Copiar Prompt Compilado
+            </button>
+            <button id="mobile-edit-btn" class="p-3 bg-slate-900 border border-slate-800 text-slate-300 rounded-xl">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            </button>
+          </div>
+        `;
+
+        const mobileVarsContainer = document.getElementById('mobile-vars-container');
+        const mobileVarsInputs = document.getElementById('mobile-vars-inputs');
+        const mobileCompiledOutput = document.getElementById('mobile-compiled-output');
+
+        if (vars.length > 0) {
+          mobileVarsContainer.classList.remove('hidden');
+          vars.forEach(v => {
+            const wrap = document.createElement('div');
+            wrap.className = "flex flex-col gap-1";
+            wrap.innerHTML = `
+              <label class="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">${v.replace('_', ' ')}</label>
+              <input type="text" placeholder="Escribe el valor..." class="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg focus:border-brand-500 outline-none text-xs text-white transition">
+            `;
+            mobileVarsInputs.appendChild(wrap);
+            wrap.querySelector('input').addEventListener('input', (e) => {
+              varValues[v] = e.target.value;
+              mobileCompiledOutput.innerText = compilePrompt(prompt.content, varValues);
+            });
+          });
+        }
+        mobileCompiledOutput.innerText = prompt.content;
+
+        document.getElementById('mobile-copy-btn').onclick = () => {
+          copyTextToClipboard(mobileCompiledOutput.innerText);
+        };
+        document.getElementById('mobile-edit-btn').onclick = () => {
+          closeMobileDetailModal();
+          openPromptModal(prompt);
+        };
+      } else {
+        // En pantallas grandes
+        buildVariablesForm(document.getElementById('variables-inputs'));
+      }
+    };
+
+    window.closeDetailPanel = () => {
+      document.getElementById('active-prompt-panel').classList.add('hidden');
+      activePrompt = null;
+      renderPrompts();
+    };
+
+    window.closeMobileDetailModal = () => {
+      document.getElementById('mobile-detail-modal').classList.add('hidden');
+      activePrompt = null;
+      renderPrompts();
+    };
+
+    // --- COPIAR AL PORTAPAPELES SEGURO (MANDATORY FALLBACK) ---
+    const copyTextToClipboard = (text) => {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed"; 
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+          showToast("📋 ¡Prompt copiado al portapapeles!", "success");
+        } else {
+          showToast("No se pudo copiar el texto automáticamente.", "error");
+        }
+      } catch (err) {
+        showToast("Error de portapapeles.", "error");
+      }
+      document.body.removeChild(textarea);
+    };
+
+    window.copyActivePrompt = () => {
+      const text = document.getElementById('compiled-prompt-output').innerText;
+      copyTextToClipboard(text);
+    };
+
+    // --- MODAL DE PROMPTS: CONTROL ---
+    window.openPromptModal = (promptToEdit = null) => {
+      const modal = document.getElementById('prompt-modal');
+      const titleEl = document.getElementById('modal-title');
+      const form = document.getElementById('prompt-form');
+      
+      // Cargar categorías disponibles en el select
+      const categorySelect = document.getElementById('form-category');
+      categorySelect.innerHTML = '';
+      categories.filter(c => c !== "Todos" && c !== "Favoritos").forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.innerText = c;
+        categorySelect.appendChild(opt);
+      });
+
+      if (promptToEdit) {
+        titleEl.innerText = "Editar Prompt";
+        document.getElementById('form-prompt-id').value = promptToEdit.id;
+        document.getElementById('form-title').value = promptToEdit.title;
+        document.getElementById('form-category').value = promptToEdit.category;
+        document.getElementById('form-tags').value = promptToEdit.tags || '';
+        document.getElementById('form-content').value = promptToEdit.content;
+      } else {
+        titleEl.innerText = "Crear Nuevo Prompt";
+        form.reset();
+        document.getElementById('form-prompt-id').value = '';
+      }
+
+      modal.classList.remove('hidden');
+    };
+
+    window.closePromptModal = () => {
+      document.getElementById('prompt-modal').classList.add('hidden');
+    };
+
+    window.handlePromptSubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('form-prompt-id').value;
+      const title = document.getElementById('form-title').value;
+      const category = document.getElementById('form-category').value;
+      const tags = document.getElementById('form-tags').value;
+      const content = document.getElementById('form-content').value;
+
+      const pData = {
+        title,
+        category,
+        tags,
+        content,
+        favorite: id ? prompts.find(p => p.id === id)?.favorite || false : false
+      };
+      
+      if (id) {
+        pData.id = id;
+      }
+
+      await persistPrompt(pData);
+      closePromptModal();
+    };
+
+    // --- AGREGAR CATEGORÍAS MANUALMENTE ---
+    window.openAddCategoryModal = () => {
+      document.getElementById('category-modal').classList.remove('hidden');
+    };
+
+    window.closeAddCategoryModal = () => {
+      document.getElementById('category-modal').classList.add('hidden');
+    };
+
+    window.handleAddCategorySubmit = () => {
+      const name = document.getElementById('form-category-name').value.trim();
+      if (!name) return;
+      
+      if (categories.includes(name)) {
+        showToast("La categoría ya existe", "warning");
+        return;
+      }
+
+      categories.push(name);
+      if (!isFirebaseEnabled) {
+        sessionStorage.setItem('offline-categories', JSON.stringify(categories));
+      }
+      
+      renderCategories();
+      closeAddCategoryModal();
+      document.getElementById('form-category-name').value = '';
+      showToast(`Categoría "${name}" creada con éxito`, "success");
+    };
+
+    // --- MODAL DE SINCRONIZACIÓN (NUBE MULTI-DISPOSITIVO) ---
+    window.openSyncModal = () => {
+      document.getElementById('sync-modal').classList.remove('hidden');
+      const inputDisplay = document.getElementById('sync-key-display');
+      if (currentUserUid) {
+        inputDisplay.value = currentUserUid;
+      } else {
+        inputDisplay.value = "Modo Offline - No Conectado";
+      }
+    };
+
+    window.closeSyncModal = () => {
+      document.getElementById('sync-modal').classList.add('hidden');
+    };
+
+    window.copySyncKey = () => {
+      const val = document.getElementById('sync-key-display').value;
+      if (currentUserUid) {
+        copyTextToClipboard(val);
+      }
+    };
+
+    window.connectToPeerAccount = () => {
+      const key = document.getElementById('peer-sync-key-input').value.trim();
+      if (!key) {
+        showToast("Por favor pega una clave válida", "warning");
+        return;
+      }
+
+      if (key === currentUserUid) {
+        showToast("Ya estás conectado a esta clave.", "warning");
+        return;
+      }
+
+      // Guardamos la clave vinculada y relanzamos el escuchador para su ruta Firestore
+      currentUserUid = key;
+      localStorage.setItem('promptvault-active-uid', key);
+      setupFirestoreListener(key);
+      updateSyncIndicator('connected', key);
+      closeSyncModal();
+      document.getElementById('peer-sync-key-input').value = '';
+      showToast("¡Cuenta vinculada con éxito! Descargando biblioteca...", "success");
+    };
+
+    // Actualiza visualmente el indicador de estado de conexión
+    const updateSyncIndicator = (status, uid = '') => {
+      const indicator = document.getElementById('sync-indicator');
+      const display = document.getElementById('sync-key-display');
+      
+      if (status === 'connected') {
+        indicator.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+        if (display) display.value = uid;
+      } else if (status === 'offline') {
+        indicator.className = "w-2.5 h-2.5 rounded-full bg-amber-500";
+        if (display) display.value = "Modo Local (Offline)";
+      } else {
+        indicator.className = "w-2.5 h-2.5 rounded-full bg-red-500";
+        if (display) display.value = "Error de Servidor";
+      }
+    };
+
+    // --- COMPONENTE DE NOTIFICACIÓN TOAST PERSONALIZADO (Evita usar alert) ---
+    const showToast = (message, type = 'success') => {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        success: 'bg-slate-900 border-emerald-500/30 text-emerald-400',
+        error: 'bg-slate-900 border-red-500/30 text-red-400',
+        warning: 'bg-slate-900 border-amber-500/30 text-amber-400'
+      };
+
+      toast.className = `p-4 rounded-xl border ${colors[type] || colors.success} shadow-2xl flex items-center justify-between gap-3 transform translate-y-2 opacity-0 transition-all duration-300 pointer-events-auto`;
+      toast.innerHTML = `
+        <div class="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+          <span>${message}</span>
+        </div>
+        <button class="text-slate-500 hover:text-white transition" onclick="this.parentElement.remove()">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      `;
+
+      container.appendChild(toast);
+      
+      // Forzar reflujo para activar animación
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 10);
+
+      // Desvanecimiento automático después de 3.5 segundos
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    };
+
+    // --- INSTALADOR PWA CONTROL (BOTÓN NATIVO) ---
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      // Evitar que Chrome muestre el banner predeterminado
+      e.preventDefault();
+      deferredPrompt = e;
+      // Mostrar nuestro propio botón estético de instalación
+      const installBtn = document.getElementById('pwa-install-btn');
+      installBtn.classList.remove('hidden');
+
+      installBtn.addEventListener('click', () => {
+        installBtn.classList.add('hidden');
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choiceResult) => {
+          if (choiceResult.outcome === 'accepted') {
+            showToast("¡Gracias por instalar PromptVault!", "success");
+          }
+          deferredPrompt = null;
+        });
+      });
+    });
+
+    // --- GESTIÓN DE TEMA CLARO/OSCURO ---
+    window.toggleTheme = () => {
+      const html = document.documentElement;
+      const isDark = html.classList.contains('dark');
+      
+      if (isDark) {
+        html.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+        document.getElementById('theme-dark-icon').classList.remove('hidden');
+        document.getElementById('theme-light-icon').classList.add('hidden');
+      } else {
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+        document.getElementById('theme-dark-icon').classList.add('hidden');
+        document.getElementById('theme-light-icon').classList.remove('hidden');
+      }
+    };
+
+    // Inicializar tema guardado
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'light') {
+      document.documentElement.classList.remove('dark');
+      document.getElementById('theme-dark-icon').classList.remove('hidden');
+      document.getElementById('theme-light-icon').classList.add('hidden');
+    }
+
+    // --- ARRANQUE COMPLETO DE LA APP ---
+    window.onload = () => {
+      setupPwaManifest();
+      registerServiceWorker();
+      initAuthAndSync();
+    };
+
+  </script>
+</body>
+</html>
+
